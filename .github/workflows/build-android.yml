@@ -1,5 +1,4 @@
 name: Build Android APK
-
 on:
   push:
     branches: [ main, master ]
@@ -8,42 +7,22 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
         with:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Generate Android Project Structure
+      - name: Generate Project
         run: |
-          mkdir -p app/src/main/java/com/example/oledclock
-          mkdir -p app/src/main/res/values
-          mkdir -p app/src/main/res/drawable
-          mkdir -p app/src/main/assets
-
+          mkdir -p app/src/main/java/com/example/oledclock app/src/main/res/values app/src/main/res/drawable app/src/main/assets
           cp index.html app/src/main/assets/index.html
           cp icon.png app/src/main/res/drawable/app_icon.png
 
           cat << 'EOF' > settings.gradle
-          pluginManagement {
-              repositories {
-                  google()
-                  mavenCentral()
-                  gradlePluginPortal()
-              }
-          }
-          dependencyResolutionManagement {
-              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
-              repositories {
-                  google()
-                  mavenCentral()
-              }
-          }
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }
           rootProject.name = "OledClock"
           include ':app'
           EOF
@@ -56,52 +35,26 @@ jobs:
           EOF
 
           cat << 'EOF' > gradle.properties
-          org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+          org.gradle.jvmargs=-Xmx2048m
           android.useAndroidX=true
-          kotlin.code.style=official
           EOF
 
           cat << 'EOF' > app/build.gradle
-          plugins {
-              id 'com.android.application'
-              id 'org.jetbrains.kotlin.android'
-          }
+          plugins { id 'com.android.application'; id 'org.jetbrains.kotlin.android' }
           android {
               namespace 'com.example.oledclock'
               compileSdk 34
-              defaultConfig {
-                  applicationId "com.example.oledclock"
-                  minSdk 24
-                  targetSdk 34
-                  versionCode 1
-                  versionName "1.0"
-              }
-              buildTypes {
-                  release {
-                      minifyEnabled false
-                  }
-              }
-              compileOptions {
-                  sourceCompatibility JavaVersion.VERSION_17
-                  targetCompatibility JavaVersion.VERSION_17
-              }
-              kotlinOptions {
-                  jvmTarget = '17'
-              }
+              defaultConfig { applicationId "com.example.oledclock"; minSdk 24; targetSdk 34; versionCode 1; versionName "1.0" }
+              compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+              kotlinOptions { jvmTarget = '17' }
           }
-          dependencies {
-              implementation 'androidx.core:core-ktx:1.12.0'
-              implementation 'androidx.appcompat:appcompat:1.6.1'
-          }
+          dependencies { implementation 'androidx.appcompat:appcompat:1.6.1' }
           EOF
 
           cat << 'EOF' > app/src/main/res/values/themes.xml
           <resources>
               <style name="Theme.OledClock" parent="Theme.AppCompat.NoActionBar">
                   <item name="android:windowBackground">#000000</item>
-                  <item name="android:colorBackground">#000000</item>
-                  <item name="android:statusBarColor">#000000</item>
-                  <item name="android:navigationBarColor">#000000</item>
                   <item name="android:windowFullscreen">true</item>
               </style>
           </resources>
@@ -110,21 +63,9 @@ jobs:
           cat << 'EOF' > app/src/main/AndroidManifest.xml
           <?xml version="1.0" encoding="utf-8"?>
           <manifest xmlns:android="http://android.com">
-              <application
-                  android:allowBackup="true"
-                  android:label="OLED Clock"
-                  android:icon="@drawable/app_icon"
-                  android:theme="@style/Theme.OledClock"
-                  android:hardwareAccelerated="true">
-                  <activity
-                      android:name=".MainActivity"
-                      android:exported="true"
-                      android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
-                      android:screenOrientation="fullSensor">
-                      <intent-filter>
-                          <action android:name="android.intent.action.MAIN" />
-                          <category android:name="android.intent.category.LAUNCHER" />
-                      </intent-filter>
+              <application android:label="OLED Clock" android:icon="@drawable/app_icon" android:theme="@style/Theme.OledClock" android:hardwareAccelerated="true">
+                  <activity android:name=".MainActivity" android:exported="true" android:configChanges="orientation|screenSize|screenLayout|keyboardHidden" android:screenOrientation="fullSensor">
+                      <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
                   </activity>
               </application>
           </manifest>
@@ -132,134 +73,63 @@ jobs:
 
           cat << 'EOF' > app/src/main/java/com/example/oledclock/MainActivity.kt
           package com.example.oledclock
-
           import android.annotation.SuppressLint
-          import android.content.BroadcastReceiver
-          import android.content.Context
-          import android.content.Intent
-          import android.content.IntentFilter
+          import android.content.*
           import android.graphics.Color
-          import android.os.BatteryManager
-          import android.os.Build
-          import android.os.Bundle
+          import android.os.*
           import android.view.WindowManager
-          import android.webkit.JavascriptInterface
-          import android.webkit.WebView
-          import android.webkit.WebViewClient
+          import android.webkit.*
           import androidx.appcompat.app.AppCompatActivity
-          import androidx.core.view.WindowCompat
-          import androidx.core.view.WindowInsetsCompat
-          import androidx.core.view.WindowInsetsControllerCompat
+          import androidx.core.view.*
 
           class MainActivity : AppCompatActivity() {
-
               private lateinit var webView: WebView
               private var areBarsHidden = true
-
               private val batteryReceiver = object : BroadcastReceiver() {
-                  override fun onReceive(context: Context?, intent: Intent?) {
-                      intent ?: return
-                      val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
-                      val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
-                      val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
-
-                      if (level >= 0 && scale > 0) {
-                          val batteryPct = level / scale.toFloat()
-                          val isCharging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
-                                           status == BatteryManager.BATTERY_STATUS_FULL
-                          webView.evaluateJavascript("window.updateNativeBattery($batteryPct, $isCharging);", null)
-                      }
+                  override fun onReceive(c: Context?, i: Intent?) {
+                      val l = i?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+                      val s = i?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
+                      val st = i?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
+                      if (l >= 0 && s > 0) webView.evaluateJavascript("window.updateNativeBattery(${l / s.toFloat()}, ${st == 2 || st == 5});", null)
                   }
               }
-
               @SuppressLint("SetJavaScriptEnabled")
               override fun onCreate(savedInstanceState: Bundle?) {
                   super.onCreate(savedInstanceState)
-
                   window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                   WindowCompat.setDecorFitsSystemWindows(window, false)
                   window.statusBarColor = Color.BLACK
                   window.navigationBarColor = Color.BLACK
-
-                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                      window.attributes.layoutInDisplayCutoutMode =
-                          WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
-                  }
-
+                  if (Build.VERSION.SDK_INT >= 28) window.attributes.layoutInDisplayCutoutMode = 1
                   webView = WebView(this).apply {
                       setBackgroundColor(Color.BLACK)
                       settings.javaScriptEnabled = true
                       settings.domStorageEnabled = true
-                      settings.useWideViewPort = true
-                      settings.loadWithOverviewMode = true
-                      isVerticalScrollBarEnabled = false
-                      isHorizontalScrollBarEnabled = false
-
                       addJavascriptInterface(object {
-                          @JavascriptInterface
-                          fun toggleSystemBars() {
-                              runOnUiThread {
-                                  areBarsHidden = !areBarsHidden
-                                  updateSystemBarsVisibility()
-                              }
-                          }
+                          @JavascriptInterface fun toggleSystemBars() = runOnUiThread { areBarsHidden = !areBarsHidden; updateBars() }
                       }, "AndroidBridge")
-
                       webViewClient = object : WebViewClient() {
-                          override fun onPageFinished(view: WebView?, url: String?) {
-                              super.onPageFinished(view, url)
-                              registerReceiver(batteryReceiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
-                          }
+                          override fun onPageFinished(v: WebView?, u: String?) { registerReceiver(batteryReceiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) }
                       }
                   }
-
                   setContentView(webView)
-                  updateSystemBarsVisibility()
+                  updateBars()
                   webView.loadUrl("file:///android_asset/index.html")
               }
-
-              private fun updateSystemBarsVisibility() {
-                  val controller = WindowInsetsControllerCompat(window, window.decorView)
-                  if (areBarsHidden) {
-                      controller.hide(WindowInsetsCompat.Type.systemBars())
-                      controller.systemBarsBehavior =
-                          WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-                  } else {
-                      controller.show(WindowInsetsCompat.Type.systemBars())
-                  }
+              private fun updateBars() {
+                  val c = WindowInsetsControllerCompat(window, window.decorView)
+                  if (areBarsHidden) { c.hide(WindowInsetsCompat.Type.systemBars()); c.systemBarsBehavior = 2 } else c.show(WindowInsetsCompat.Type.systemBars())
               }
-
-              override fun onWindowFocusChanged(hasFocus: Boolean) {
-                  super.onWindowFocusChanged(hasFocus)
-                  if (hasFocus && areBarsHidden) {
-                      updateSystemBarsVisibility()
-                  }
-              }
-
-              override fun onDestroy() {
-                  try {
-                      unregisterReceiver(batteryReceiver)
-                  } catch (_: Exception) {}
-                  super.onDestroy()
-              }
+              override fun onWindowFocusChanged(hasFocus: Boolean) { super.onWindowFocusChanged(hasFocus); if (hasFocus && areBarsHidden) updateBars() }
+              override fun onDestroy() { try { unregisterReceiver(batteryReceiver) } catch (_: Exception) {}; super.onDestroy() }
           }
           EOF
 
-      - name: Setup Gradle and Build Debug APK
-        uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.5'
-
-      - name: Build Debug APK
-        run: gradle assembleDebug --no-daemon
-
-      - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
+      - run: gradle assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
         with:
           name: OledClock-APK
-
-
-         path: app/build/outputs/apk/debug/app-debug.apk
-          retention-days: 30
-
- 
+          path: app/build/outputs/apk/debug/app-debug.apk 
