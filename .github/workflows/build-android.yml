@@ -23,11 +23,20 @@ jobs:
         run: |
           mkdir -p app/src/main/java/com/example/oledclock
           mkdir -p app/src/main/res/values
+          mkdir -p app/src/main/res/drawable
           mkdir -p app/src/main/assets
 
-          # Переносим index.html в assets, если он лежит в корне репозитория
+          # Копируем index.html в assets
           if [ -f "index.html" ]; then
             cp index.html app/src/main/assets/index.html
+          fi
+
+          # Копируем вашу иконку icon.png в ресурсы приложения
+          if [ -f "icon.png" ]; then
+            cp icon.png app/src/main/res/drawable/app_icon.png
+            ICON_ATTR='android:icon="@drawable/app_icon"'
+          else
+            ICON_ATTR=''
           fi
 
           # Создаём settings.gradle
@@ -113,13 +122,14 @@ jobs:
           </resources>
           EOF
 
-          # Создаём AndroidManifest.xml
-          cat << 'EOF' > app/src/main/AndroidManifest.xml
+          # Создаём AndroidManifest.xml с вашей иконкой и плавным поворотом
+          cat << EOF > app/src/main/AndroidManifest.xml
           <?xml version="1.0" encoding="utf-8"?>
           <manifest xmlns:android="http://android.com">
               <application
                   android:allowBackup="true"
                   android:label="OLED Clock"
+                  $ICON_ATTR
                   android:theme="@style/Theme.OledClock"
                   android:hardwareAccelerated="true">
                   <activity
@@ -240,19 +250,4 @@ jobs:
                   super.onWindowFocusChanged(hasFocus)
                   if (hasFocus && areBarsHidden) {
                       updateSystemBarsVisibility()
-                  }
-              }
 
-              override fun onDestroy() {
-                  try {
-                      unregisterReceiver(batteryReceiver)
-                  } catch (_: Exception) {}
-                  super.onDestroy()
-              }
-          }
-          EOF
-
-      - name: Setup Gradle and Build Debug APK
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.5'
