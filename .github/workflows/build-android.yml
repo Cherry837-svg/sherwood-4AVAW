@@ -19,29 +19,13 @@ jobs:
           mkdir -p app/src/main/java/com/example/oledclock app/src/main/res/values app/src/main/res/drawable app/src/main/assets
           cp index.html app/src/main/assets/index.html
           cp icon.png app/src/main/res/drawable/app_icon.png
-           cat << 'EOF' > app/src/main/AndroidManifest.xml
-          <?xml version="1.0" encoding="utf-8"?>
-          <manifest xmlns:android="http://android.com">
-              <application
-                  android:label="OLED Clock"
-                  android:icon="@drawable/app_icon"
-                  android:theme="@style/Theme.OledClock"
-                  android:hardwareAccelerated="true">
-                  <activity
-                      android:name=".MainActivity"
-                      android:exported="true"
-                      android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
-                      android:screenOrientation="fullSensor">
-                      <intent-filter>
-                          <action android:name="android.intent.action.MAIN" />
-                          <category android:name="android.intent.category.LAUNCHER" />
-                      </intent-filter>
-                  </activity>
-              </application>
-          </manifest>
-          EOF
 
-          
+          cat << 'EOF' > settings.gradle
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }
+          rootProject.name = "OledClock"
+          include ':app'
+          EOF
 
           cat << 'EOF' > build.gradle
           plugins {
@@ -81,7 +65,10 @@ jobs:
           <manifest xmlns:android="http://android.com">
               <application android:label="OLED Clock" android:icon="@drawable/app_icon" android:theme="@style/Theme.OledClock" android:hardwareAccelerated="true">
                   <activity android:name=".MainActivity" android:exported="true" android:configChanges="orientation|screenSize|screenLayout|keyboardHidden" android:screenOrientation="fullSensor">
-                      <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
                   </activity>
               </application>
           </manifest>
@@ -148,4 +135,4 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: OledClock-APK
-          path: app/build/outputs/apk/debug/app-debug.apk 
+          path: app/build/outputs/apk/debug/app-debug.apk
