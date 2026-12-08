@@ -232,22 +232,35 @@ jobs:
 
                   setContentView(webView)
                   updateSystemBarsVisibility()
-                  webView.loadUrl("file:///android_asset/index.html")
-              }
-
-              private fun updateSystemBarsVisibility() {
-                  val controller = WindowInsetsControllerCompat(window, window.decorView)
-                  if (areBarsHidden) {
-                      controller.hide(WindowInsetsCompat.Type.systemBars())
-                      controller.systemBarsBehavior =
-                          WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-                  } else {
-                      controller.show(WindowInsetsCompat.Type.systemBars())
-                  }
-              }
-
               override fun onWindowFocusChanged(hasFocus: Boolean) {
                   super.onWindowFocusChanged(hasFocus)
                   if (hasFocus && areBarsHidden) {
                       updateSystemBarsVisibility()
+                  }
+              }
 
+              override fun onDestroy() {
+                  try {
+                      unregisterReceiver(batteryReceiver)
+                  } catch (_: Exception) {}
+                  super.onDestroy()
+              }
+          }
+          EOF
+
+      - name: Setup Gradle and Build Debug APK
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.5'
+
+      - name: Build Debug APK
+        run: gradle assembleDebug --no-daemon
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: OledClock-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 30
+
+                   
